@@ -84,7 +84,7 @@ export async function exportInventoryPDF({ inventory = [], brandName = "", brand
     doc.setFont("helvetica", bold ? "bold" : "normal");
     let t = String(text ?? "");
     const maxW = c.w - 3;
-    while (t.length > 1 && doc.getTextWidth(t) > maxW) t = t.slice(0, -2) + "…";
+    while (t.length > 1 && doc.getTextWidth(t) > maxW) t = t.slice(0, -4) + "...";
     if (c.align === "right") doc.text(t, colX[idx] + c.w - 1.5, y, { align: "right" });
     else doc.text(t, colX[idx] + 1.5, y);
   };
@@ -222,7 +222,7 @@ export async function exportInventoryPDF({ inventory = [], brandName = "", brand
     doc.setFont("helvetica", "italic");
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
-    doc.text("Value = units on hand × unit cost. Available = on hand − reserved.", x0, y);
+    doc.text("Value = units on hand x unit cost. Available = on hand - reserved.", x0, y);
   }
 
   footer();
