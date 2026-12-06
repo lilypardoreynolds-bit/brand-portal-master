@@ -84,7 +84,11 @@ export async function exportInventoryPDF({ inventory = [], brandName = "", brand
     doc.setFont("helvetica", bold ? "bold" : "normal");
     let t = String(text ?? "");
     const maxW = c.w - 3;
-    while (t.length > 1 && doc.getTextWidth(t) > maxW) t = t.slice(0, -4) + "...";
+    if (doc.getTextWidth(t) > maxW) {
+      let base = t;
+      while (base.length > 0 && doc.getTextWidth(base + "...") > maxW) base = base.slice(0, -1);
+      t = base + "...";
+    }
     if (c.align === "right") doc.text(t, colX[idx] + c.w - 1.5, y, { align: "right" });
     else doc.text(t, colX[idx] + 1.5, y);
   };
