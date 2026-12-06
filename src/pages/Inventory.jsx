@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Plus, ArrowUpDown, Package, PackageX, RefreshCw, ArrowRight } from "lucide-react";
+import { Plus, ArrowUpDown, Package, PackageX, RefreshCw, ArrowRight, FileDown } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -18,6 +18,7 @@ import TransferDialog from "@/components/inventory/TransferDialog";
 import ConsumptionFormDialog from "@/components/inventory/ConsumptionFormDialog";
 import ConsumptionTable from "@/components/inventory/ConsumptionTable";
 import { useAppSettings } from "@/lib/appSettings";
+import { exportInventoryPDF } from "@/lib/exportInventoryPDF";
 import { recordConsumption } from "@/lib/recordConsumption";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -31,7 +32,8 @@ export default function InventoryPage() {
   const [recalculating, setRecalculating] = useState(false);
   const [consumeDialog, setConsumeDialog] = useState(false);
   const [warehouseFilter, setWarehouseFilter] = useState("all");
-  const { warehouses } = useAppSettings();
+  const { warehouses, brandName, brandColor } = useAppSettings();
+  const [exporting, setExporting] = useState(false);
   const { user } = useAuth();
 
   const { data: inventory = [] } = useQuery({
@@ -231,8 +233,31 @@ export default function InventoryPage() {
           <h1 className="text-2xl font-bold text-slate-900">Inventory</h1>
           <p className="text-sm text-slate-500 mt-0.5">Track stock levels and movements</p>
         </div>
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            disabled={exporting}
+            onClick={async () => {
+              setExporting(true);
+              try {
+                await exportInventoryPDF({
+                  inventory: filteredInventory,
+                  brandName,
+                  brandColor,
+                  warehouseLabel: warehouseFilter === "all" ? "All Warehouses" : warehouseFilter,
+                });
+              } catch (e) {
+                toast({ title: "Could not export PDF", description: e.message, variant: "destructive" });
+              } finally {
+                setExporting(false);
+              }
+            }}
+            className="gap-2"
+          >
+            <FileDown className="h-4 w-4" /> {exporting ? "Exporting..." : "Export PDF"}
+          </Button>
         {isAdmin && (
-          <div className="flex gap-2 flex-wrap">
+          <>
             <Button variant="outline" onClick={handleRecalculate} disabled={recalculating} className="gap-2">
               <RefreshCw className={`h-4 w-4 ${recalculating ? "animate-spin" : ""}`} /> Recalculate Stock
             </Button>
@@ -248,8 +273,9 @@ export default function InventoryPage() {
             <Button onClick={() => setInvDialog({ open: true, item: null })} className="bg-indigo-600 hover:bg-indigo-700 gap-2">
               <Plus className="h-4 w-4" /> Add Product
             </Button>
-          </div>
+          </>
         )}
+        </div>
       </div>
 
       <LowStockAlerts inventory={inventory} />
