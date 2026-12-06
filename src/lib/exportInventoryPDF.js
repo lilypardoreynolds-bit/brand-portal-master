@@ -18,7 +18,8 @@ const availableOf = (i) => Math.max(0, onHandOf(i) - reservedOf(i));
 const valueOf = (i) => onHandOf(i) * (Number(i.unit_cost) || 0);
 
 export async function exportInventoryPDF({ inventory = [], brandName = "", brandColor = "#78AF86", warehouseLabel = "All Warehouses" }) {
-  const { default: jsPDF } = await import("jspdf");
+  const mod = await import("jspdf");
+  const jsPDF = mod.jsPDF || mod.default;
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "letter" });
 
   const BRAND = hexToRgb(brandColor);
