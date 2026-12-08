@@ -328,11 +328,19 @@ export default function ChannelReports() {
   );
 }
 
-/** Operating P&L for one month: channel reports + creator samples + brand expenses. */
+/**
+ * Operating P&L for one month: channel reports + ledger costs + brand expenses.
+ * Ledger costs = every ledger EXPENSE entry that did not come from a channel report:
+ * creator samples (Sample Shipments), inventory consumption, stock adjustments and
+ * costs entered by hand in the Product Ledger. Reading the ledger (not the consumption
+ * records) means a cost is counted once, whichever way it was entered.
+ * Brand Expenses (incl. Marketing Allocations) live in a separate table and never
+ * post to the ledger, so the two sections do not overlap.
+ */
 function MonthlyPnL({ month, setMonth, reports }) {
-  const { data: consumptions = [] } = useQuery({
-    queryKey: ["inventory_consumptions"],
-    queryFn: () => base44.entities.InventoryConsumption.list("-date", 1000),
+  const { data: ledger = [] } = useQuery({
+    queryKey: ["ledger_transactions_for_pnl"],
+    queryFn: () => base44.entities.LedgerTransaction.list("-date", 2000),
     initialData: [],
   });
   const { data: expenses = [] } = useQuery({
@@ -350,15 +358,20 @@ function MonthlyPnL({ month, setMonth, reports }) {
     const totalIncome = income.reduce((s, x) => s + x.value, 0);
     const totalChannel = channelCosts.reduce((s, x) => s + x.value, 0);
 
-    const monthCons = consumptions.filter((c) => inMonth(c.date));
-    const byReason = {};
-    let shippingTotal = 0;
-    monthCons.forEach((c) => {
-      byReason[c.reason] = (byReason[c.reason] || 0) + (Number(c.total_value) || 0);
-      shippingTotal += Number(c.shipping_cost) || 0;
+    const monthLedger = ledger.filter(
+      (t) => inMonth(t.date) && t.transaction_type === "expense" && t.source_type !== "channel_report"
+    );
+    const byCategory = {};
+    monthLedger.forEach((t) => {
+      const label = t.department && t.category && t.department !== t.category
+        ? `${t.category} (${t.department})`
+        : t.category || t.department || "Other";
+      byCategory[label] = (byCategory[label] || 0) + (Number(t.amount_out) || 0) - (Number(t.amount_in) || 0);
     });
-    const consumptionLines = Object.entries(byReason).map(([label, value]) => ({ label: `${label} (product cost)`, value })).filter((x) => x.value);
-    if (shippingTotal) consumptionLines.push({ label: "Sample shipping", value: shippingTotal });
+    const consumptionLines = Object.entries(byCategory)
+      .map(([label, value]) => ({ label, value: Math.round(value * 100) / 100 }))
+      .filter((x) => x.value)
+      .sort((a, b) => b.value - a.value);
     const totalCons = consumptionLines.reduce((s, x) => s + x.value, 0);
 
     const byCat = {};
@@ -376,7 +389,7 @@ function MonthlyPnL({ month, setMonth, reports }) {
       channelNet: totalIncome - totalChannel,
       operating: totalIncome - totalChannel - totalCons - totalExp,
     };
-  }, [month, reports, consumptions, expenses]);
+  }, [month, reports, ledger, expenses]);
 
   const Section = ({ title, lines, total, tone }) => (
     <div className="space-y-1">
@@ -396,13 +409,13 @@ function MonthlyPnL({ month, setMonth, reports }) {
       </CardHeader>
       <CardContent className="space-y-5">
         <p className="text-xs text-slate-500">
-          Based on {data.reportsCount} channel report(s) ending in this month, creator samples / consumption, and Brand Expenses.
+          Based on {data.reportsCount} channel report(s) ending in this month, ledger costs (samples, consumption, stock adjustments, manual ledger expenses) and Brand Expenses.
           Cost of goods sold for units sold is not included yet.
         </p>
         <Section title="Channel income" lines={data.income} total={data.totalIncome} tone="text-emerald-700" />
         <Section title="Channel fees & expenses" lines={data.channelCosts} total={data.totalChannel} tone="text-amber-700" />
         <div className="flex justify-between font-semibold bg-slate-50 rounded px-3 py-2"><span>Channel net</span><span>{money(data.channelNet)}</span></div>
-        <Section title="Samples & inventory consumption" lines={data.consumptionLines} total={data.totalCons} tone="text-pink-700" />
+        <Section title="Ledger costs (samples, consumption, adjustments)" lines={data.consumptionLines} total={data.totalCons} tone="text-pink-700" />
         <Section title="Brand expenses" lines={data.expenseLines} total={data.totalExp} tone="text-slate-700" />
         <div className={`flex justify-between text-lg font-bold rounded px-3 py-3 ${data.operating < 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>
           <span>Operating result</span><span>{money(data.operating)}</span>
