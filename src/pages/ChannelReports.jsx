@@ -339,7 +339,7 @@ export default function ChannelReports() {
  */
 function MonthlyPnL({ month, setMonth, reports }) {
   const { data: ledger = [] } = useQuery({
-    queryKey: ["ledger_transactions_for_pnl"],
+    queryKey: ["ledger_transactions", "pnl"],
     queryFn: () => base44.entities.LedgerTransaction.list("-date", 2000),
     initialData: [],
   });
